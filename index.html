@@ -787,12 +787,12 @@ select option{background:var(--s2)}
     <div class="page" id="p-cvt">
       <div class="tr-h"><h2>⚙️ Fluido de Transmissão CVT</h2><span class="tr-cnt" id="cvt-cnt">—</span><button class="btn btn-cy" style="margin-left:auto" onclick="openCvtModal()">Registrar troca</button></div>
       <div style="background:#fff;border:1px solid var(--border);border-left:4px solid var(--cyan);border-radius:8px;padding:12px 16px;margin-bottom:14px;color:var(--txt2);font-size:12px;line-height:1.6">
-        Intervalo: <strong>40.000 km ou 24 meses</strong>, o que ocorrer primeiro. O alerta de proximidade segue o padrão das revisões: até 1.000 km ou 30 dias. Viaturas CVT sem histórico ficam sinalizadas para cadastrar a última troca.
+        Intervalo configurável por viatura: de <strong>10.000 a 80.000 km</strong>, em passos de 10.000 km, ou 24 meses — o que ocorrer primeiro. O alerta de proximidade segue o padrão das revisões: até 1.000 km ou 30 dias. Viaturas CVT sem histórico ficam sinalizadas para cadastrar a última troca.
       </div>
       <div class="tw-outer cvt-table-wrap">
         <div class="tw">
           <table>
-            <thead><tr><th>Prefixo</th><th>Placa</th><th>Viatura</th><th>KM Atual</th><th>Última troca</th><th>Próx. KM</th><th>Restante</th><th>Próxima data</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Prefixo</th><th>Placa</th><th>Viatura</th><th>KM Atual</th><th>Intervalo</th><th>Última troca</th><th>Próx. KM</th><th>Restante</th><th>Próxima data</th><th>Status</th><th></th></tr></thead>
             <tbody id="cvt-list"></tbody>
           </table>
         </div>
@@ -838,7 +838,7 @@ select option{background:var(--s2)}
     <div class="fi"><label>Marca</label><input type="text" id="f-marca"></div>
     <div class="fi"><label>Modelo</label><input type="text" id="f-modelo"></div>
     <div class="fi"><label>Versão</label><input type="text" id="f-versao"></div>
-    <div class="fi"><label>Transmissão</label><select id="f-trans"><option value="AUTOMATICA">Automática</option><option value="CVT">CVT</option><option value="MANUAL">Manual</option></select></div>
+    <div class="fi"><label>Transmissão</label><select id="f-trans"><option value="AUTOMATICA">Automática</option><option value="AUTOMATICA_CVT">Automática + CVT</option><option value="CVT">CVT</option><option value="MANUAL">Manual</option></select></div>
     <div class="fi"><label>Ano Fabricação</label><input type="number" id="f-anofab"></div>
     <div class="fi"><label>Ano Modelo</label><input type="number" id="f-anomod"></div>
     <div class="fi"><label>Placa</label><input type="text" id="f-placa" style="text-transform:uppercase"></div>
@@ -1047,9 +1047,15 @@ select option{background:var(--s2)}
 </div></div>
 
 <div class="ov" id="ov-cvt"><div class="modal modal-sm">
-  <div class="modal-top"><div><div class="m-title">⚙️ Registrar troca do fluido CVT</div><div class="m-sub">Próxima troca em 40.000 km ou 24 meses</div></div><div class="btn-x" onclick="closeOv('ov-cvt')">✕</div></div>
+  <div class="modal-top"><div><div class="m-title">⚙️ Registrar troca do fluido CVT</div><div class="m-sub">Escolha o intervalo por viatura; o limite de tempo continua em 24 meses</div></div><div class="btn-x" onclick="closeOv('ov-cvt')">✕</div></div>
   <div class="fg">
     <div class="fi fu"><label>Viatura CVT</label><select id="cvt-vtr" onchange="preencherKmCvt()"></select></div>
+    <div class="fi"><label>Intervalo da troca *</label><select id="cvt-interval-km">
+      <option value="10000">10.000 km</option><option value="20000">20.000 km</option>
+      <option value="30000">30.000 km</option><option value="40000" selected>40.000 km</option>
+      <option value="50000">50.000 km</option><option value="60000">60.000 km</option>
+      <option value="70000">70.000 km</option><option value="80000">80.000 km</option>
+    </select></div>
     <div class="fi"><label>Data da troca *</label><input type="date" id="cvt-data"></div>
     <div class="fi"><label>KM no momento da troca *</label><input type="number" id="cvt-km" min="0"></div>
   </div>
@@ -1394,15 +1400,22 @@ function diasEntreIso(dataFinal,dataInicial){
   return Math.floor((utc(dataFinal)-utc(dataInicial))/86400000);
 }
 function isCvtVehicle(v){
-  return String(v.trans||'').toUpperCase()==='CVT' || /CVT/i.test(`${v.modelo||''} ${v.versao||''}`);
+  return /CVT/i.test(`${v.trans||''} ${v.modelo||''} ${v.versao||''}`);
+}
+const CVT_INTERVALOS_KM=[10000,20000,30000,40000,50000,60000,70000,80000];
+const CVT_INTERVALO_PADRAO_KM=40000;
+function intervaloCvtKm(v){
+  const intervalo=Number(v.ivCvt);
+  return CVT_INTERVALOS_KM.includes(intervalo)?intervalo:CVT_INTERVALO_PADRAO_KM;
 }
 function statusCvt(v){
+  const intervaloKm=intervaloCvtKm(v);
   const hasKm=v.kmUltCvt!==undefined&&v.kmUltCvt!==null&&v.kmUltCvt!=='';
   const lastKm=Number(v.kmUltCvt);
   if(!hasKm||!Number.isFinite(lastKm)||!v.dtUltCvt){
-    return {nivel:'cadastro',titulo:'Cadastrar data e KM da última troca',kmRest:null,diasRest:null,kmProx:null,dtProx:''};
+    return {nivel:'cadastro',titulo:'Cadastrar data e KM da última troca',kmRest:null,diasRest:null,kmProx:null,dtProx:'',intervaloKm};
   }
-  const kmProx=lastKm+40000;
+  const kmProx=lastKm+intervaloKm;
   const dtProx=adicionarMesesIso(v.dtUltCvt,24);
   const kmRest=kmProx-(Number(v.km)||0);
   const hojeLocal=dataLocalIso();
@@ -1411,15 +1424,15 @@ function statusCvt(v){
     const motivos=[];
     if(kmRest<=0)motivos.push(`${Math.abs(kmRest).toLocaleString()} km`);
     if(diasRest<=0)motivos.push(`${Math.abs(diasRest)} dia(s)`);
-    return {nivel:'vencido',titulo:`Troca do fluido CVT vencida · ${motivos.join(' / ')}`,kmRest,diasRest,kmProx,dtProx};
+    return {nivel:'vencido',titulo:`Troca do fluido CVT vencida · ${motivos.join(' / ')}`,kmRest,diasRest,kmProx,dtProx,intervaloKm};
   }
   if(kmRest<=1000||diasRest<=30){
     const motivos=[];
     if(kmRest<=1000)motivos.push(`${kmRest.toLocaleString()} km`);
     if(diasRest<=30)motivos.push(`${diasRest} dia(s)`);
-    return {nivel:'proximo',titulo:`Troca do fluido CVT próxima · faltam ${motivos.join(' / ')}`,kmRest,diasRest,kmProx,dtProx};
+    return {nivel:'proximo',titulo:`Troca do fluido CVT próxima · faltam ${motivos.join(' / ')}`,kmRest,diasRest,kmProx,dtProx,intervaloKm};
   }
-  return {nivel:'ok',titulo:'Fluido CVT em dia',kmRest,diasRest,kmProx,dtProx};
+  return {nivel:'ok',titulo:'Fluido CVT em dia',kmRest,diasRest,kmProx,dtProx,intervaloKm};
 }
 function _kmAuditMs(entry){
   const value=entry&&entry.at;
@@ -1790,7 +1803,7 @@ function renderCvt(){
   const badge=document.getElementById('badge-cvt');
   if(badge){badge.textContent=alertas;badge.style.display=alertas?'inline-block':'none';}
   if(!viaturas.length){
-    list.innerHTML='<tr><td colspan="10" style="text-align:center;padding:32px;color:var(--txt3)">Nenhuma viatura CVT cadastrada. Edite a viatura e marque a transmissão como CVT ou informe “CVT” na versão.</td></tr>';
+    list.innerHTML='<tr><td colspan="11" style="text-align:center;padding:32px;color:var(--txt3)">Nenhuma viatura CVT cadastrada. Edite a viatura e marque a transmissão como CVT ou informe “CVT” na versão.</td></tr>';
     if(cards)cards.innerHTML='<div class="cvt-mobile-card" style="color:var(--txt3);text-align:center">Nenhuma viatura CVT cadastrada. Marque a transmissão como CVT ou informe “CVT” na versão.</div>';
     return;
   }
@@ -1807,6 +1820,7 @@ function renderCvt(){
       <td style="font-family:var(--mono)">${escapeHtmlSimple(v.placa||'—')}</td>
       <td>${escapeHtmlSimple(`${v.marca||''} ${v.modelo||''} ${v.versao||''}`.trim())}</td>
       <td>${(Number(v.km)||0).toLocaleString()}</td>
+      <td>${st.intervaloKm.toLocaleString()} km</td>
       <td>${lastKm} km · ${lastDate}</td>
       <td>${st.kmProx===null?'—':st.kmProx.toLocaleString()}</td>
       <td>${remaining}</td>
@@ -1831,6 +1845,7 @@ function renderCvt(){
       </div>
       <div class="cvt-mobile-card-grid">
         <div class="cvt-mobile-card-item"><div class="cvt-mobile-card-label">KM atual</div><div class="cvt-mobile-card-value">${(Number(v.km)||0).toLocaleString()}</div></div>
+        <div class="cvt-mobile-card-item"><div class="cvt-mobile-card-label">Intervalo</div><div class="cvt-mobile-card-value">${st.intervaloKm.toLocaleString()} km</div></div>
         <div class="cvt-mobile-card-item"><div class="cvt-mobile-card-label">Última troca</div><div class="cvt-mobile-card-value">${lastKm} km · ${lastDate}</div></div>
         <div class="cvt-mobile-card-item"><div class="cvt-mobile-card-label">Próxima troca</div><div class="cvt-mobile-card-value">${nextKm} km · ${nextDate}</div></div>
         <div class="cvt-mobile-card-item"><div class="cvt-mobile-card-label">Restante</div><div class="cvt-mobile-card-value">${remaining}</div></div>
@@ -1854,23 +1869,27 @@ function openCvtModal(id){
 function preencherKmCvt(){
   const v=vtr.find(item=>String(item.id)===document.getElementById('cvt-vtr').value);
   document.getElementById('cvt-km').value=v?Number(v.km)||0:'';
+  document.getElementById('cvt-interval-km').value=String(v?intervaloCvtKm(v):CVT_INTERVALO_PADRAO_KM);
 }
 async function salvarTrocaCvt(){
   if(blockSeVisitante())return;
   const v=vtr.find(item=>String(item.id)===document.getElementById('cvt-vtr').value);
   const data=document.getElementById('cvt-data').value;
   const km=Number(document.getElementById('cvt-km').value);
+  const intervaloKm=Number(document.getElementById('cvt-interval-km').value);
   if(!v||!isCvtVehicle(v)){toast('Selecione uma viatura CVT válida.');return;}
   if(!data||!Number.isInteger(km)||km<0){toast('Informe a data e um KM válido para a troca.');return;}
+  if(!CVT_INTERVALOS_KM.includes(intervaloKm)){toast('Selecione um intervalo válido entre 10.000 e 80.000 km.');return;}
   if(data>dataLocalIso()){toast('A data da troca não pode estar no futuro.');return;}
-  const anterior={kmUltCvt:v.kmUltCvt,dtUltCvt:v.dtUltCvt};
+  const anterior={kmUltCvt:v.kmUltCvt,dtUltCvt:v.dtUltCvt,ivCvt:v.ivCvt};
   const eventId='ev_cvt_'+Date.now()+Math.floor(Math.random()*999);
   v.kmUltCvt=km;
   v.dtUltCvt=data;
+  v.ivCvt=intervaloKm;
   eventos.push({
     id:eventId,vtrId:v.id,tipo:'cvt',data,km,
     descricao:'Troca do fluido de transmissão CVT',
-    obs:'Intervalo programado: 40.000 km ou 24 meses.',
+    obs:`Intervalo programado: ${intervaloKm.toLocaleString()} km ou 24 meses.`,
     criadoEm:new Date().toISOString(),
     criadoPor:(sessao&&sessao.user)||'sistema',
     criadoPorNome:(sessao&&sessao.nome)||'Usuário não identificado'
@@ -1881,6 +1900,7 @@ async function salvarTrocaCvt(){
   if(!ok){
     v.kmUltCvt=anterior.kmUltCvt;
     v.dtUltCvt=anterior.dtUltCvt;
+    v.ivCvt=anterior.ivCvt;
     eventos=eventos.filter(item=>item.id!==eventId);
     renderCvt();renderDash();
     if(document.getElementById('p-alertas').classList.contains('on'))renderAlertas();
@@ -3157,6 +3177,7 @@ function salvarCad(){
   const kmpneu_td = parseInt(document.getElementById('f-kmpneu-td').value)||0;
   const existingV=editId?vtr.find(x=>x.id===editId):null;
   const v={id:editId||Date.now(),pref:document.getElementById('f-pref').value,tomb:document.getElementById('f-tomb').value,tipo:document.getElementById('f-tipo').value,marca:document.getElementById('f-marca').value.toUpperCase(),modelo:document.getElementById('f-modelo').value.toUpperCase(),versao:document.getElementById('f-versao').value,trans:document.getElementById('f-trans').value,anofab:parseInt(document.getElementById('f-anofab').value)||0,anomod:parseInt(document.getElementById('f-anomod').value)||0,placa:document.getElementById('f-placa').value.toUpperCase(),km,kmUltRev,kmrev,iv,dtrev:document.getElementById('f-dtrev').value,dtprev:document.getElementById('f-dtprev').value,kmUltCvt:existingV?existingV.kmUltCvt:null,dtUltCvt:existingV?existingV.dtUltCvt:'',status:document.getElementById('f-status').value,os:'',local:document.getElementById('f-local').value,dest:document.getElementById('f-dest').value,motivoBaixa:document.getElementById('f-motivo').value,pneus:parseInt(document.getElementById('f-pneus').value)||0,past:parseInt(document.getElementById('f-past').value)||0,dtpast:document.getElementById('f-dtpast').value,durpast:parseInt(document.getElementById('f-durpast').value)||12,kmUltPast,kmPrxPast,kmUltPneu,kmPrxPneu,dtpneu,kmpneu_de,kmpneu_dd,kmpneu_te,kmpneu_td,isMoto,kmUltPneuD,kmPrxPneuD,dtpneuD,pneuDPct,kmUltPneuT,kmPrxPneuT,dtpneuT,pneuTPct,sit:document.getElementById('f-sit').value};
+  if(existingV)v.ivCvt=existingV.ivCvt;
   if(!v.placa){alert('Informe a placa.');return;}
   const isEdit = !!editId;
   const kmAuditEntries=isEdit&&existingV&&Number(existingV.km)!==km?[criarRegistroKm(v,Number(existingV.km)||0,km,'cadastro')]:[];
@@ -3371,7 +3392,8 @@ function openEdit(id){
   document.getElementById('f-marca').value=v.marca||'';
   document.getElementById('f-modelo').value=v.modelo||'';
   document.getElementById('f-versao').value=v.versao||'';
-  document.getElementById('f-trans').value=isCvtVehicle(v)?'CVT':(v.trans||'AUTOMATICA');
+  const transmissao=String(v.trans||'').toUpperCase();
+  document.getElementById('f-trans').value=transmissao==='CVT'?'CVT':(isCvtVehicle(v)?'AUTOMATICA_CVT':(v.trans||'AUTOMATICA'));
   document.getElementById('f-anofab').value=v.anofab||'';
   document.getElementById('f-anomod').value=v.anomod||'';
   document.getElementById('f-placa').value=v.placa||'';
