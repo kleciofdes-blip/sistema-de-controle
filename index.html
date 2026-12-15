@@ -1451,7 +1451,11 @@ function mesclarHistoricoKm(entries){
   entries.forEach(item=>porId.set(item.id,item));
   historicoKm=Array.from(porId.values()).sort((a,b)=>_kmAuditMs(b)-_kmAuditMs(a));
 }
+function nomeUsuarioKm(item){
+  return String(item&&(item.nomeUsuario||item.usuario||item.login)||'Usuário não identificado');
+}
 function criarRegistroKm(v,kmAnterior,kmNovo,origem){
+  const nomeUsuario=String(sessao&&(sessao.nome||sessao.user)||'Usuário não identificado').trim()||'Usuário não identificado';
   return {
     id:db.collection('historico_km').doc().id,
     viaturaId:v.id,
@@ -1459,7 +1463,8 @@ function criarRegistroKm(v,kmAnterior,kmNovo,origem){
     placa:v.placa||'—',
     kmAnterior,
     kmNovo,
-    usuario:(sessao&&(sessao.nome||sessao.user))||'Usuário não identificado',
+    usuario:nomeUsuario,
+    nomeUsuario,
     login:(sessao&&sessao.user)||'não identificado',
     origem,
     clientAt:new Date().toISOString()
@@ -1917,7 +1922,7 @@ function filtrarHistoricoKm(){
   return historicoKm.filter(item=>{
     const date=_kmAuditDate(item);
     const day=date?dataLocalIso(date):'';
-    const haystack=`${item.usuario||''} ${item.login||''} ${item.prefixo||''} ${item.placa||''}`.toLocaleLowerCase('pt-BR');
+    const haystack=`${nomeUsuarioKm(item)} ${item.login||''} ${item.prefixo||''} ${item.placa||''}`.toLocaleLowerCase('pt-BR');
     return (!query||haystack.includes(query))&&(!from||day>=from)&&(!to||day<=to);
   }).sort((a,b)=>_kmAuditMs(b)-_kmAuditMs(a));
 }
@@ -1940,11 +1945,12 @@ function renderKmAudit(){
   }
   list.innerHTML=rows.map(item=>{
     const date=_kmAuditDate(item);
+    const nomeUsuario=nomeUsuarioKm(item);
     const kmAnterior=Number(item.kmAnterior)||0, kmNovo=Number(item.kmNovo)||0;
     const variacao=kmNovo-kmAnterior;
     return `<tr>
       <td>${date?date.toLocaleString('pt-BR'):'—'}</td>
-      <td>${escapeHtmlSimple(item.usuario||'Usuário não identificado')}<br><span style="font-size:10px;color:var(--txt3)">${escapeHtmlSimple(item.login||'')}</span></td>
+      <td>${escapeHtmlSimple(nomeUsuario)}<br><span style="font-size:10px;color:var(--txt3)">${escapeHtmlSimple(item.login||'')}</span></td>
       <td style="font-family:var(--mono)">${escapeHtmlSimple(item.prefixo||'—')}</td>
       <td style="font-family:var(--mono)">${escapeHtmlSimple(item.placa||'—')}</td>
       <td>${kmAnterior.toLocaleString()}</td><td style="font-weight:700">${kmNovo.toLocaleString()}</td>
@@ -1954,11 +1960,12 @@ function renderKmAudit(){
   }).join('');
   if(cards)cards.innerHTML=rows.map(item=>{
     const date=_kmAuditDate(item);
+    const nomeUsuario=nomeUsuarioKm(item);
     const kmAnterior=Number(item.kmAnterior)||0,kmNovo=Number(item.kmNovo)||0;
     const variacao=kmNovo-kmAnterior;
     return `<article class="km-audit-mobile-card">
       <div class="km-audit-mobile-card-head">
-        <div><div class="km-audit-mobile-card-title">${escapeHtmlSimple(item.usuario||'Usuário não identificado')}</div><div class="km-audit-mobile-card-sub">${escapeHtmlSimple(item.login||'')} · ${date?date.toLocaleString('pt-BR'):'—'}</div></div>
+        <div><div class="km-audit-mobile-card-title">${escapeHtmlSimple(nomeUsuario)}</div><div class="km-audit-mobile-card-sub">${escapeHtmlSimple(item.login||'')} · ${date?date.toLocaleString('pt-BR'):'—'}</div></div>
       </div>
       <div class="cvt-mobile-card-grid">
         <div class="km-audit-mobile-card-item"><div class="km-audit-mobile-card-label">Viatura</div><div class="km-audit-mobile-card-value">${escapeHtmlSimple(item.prefixo||'—')} · ${escapeHtmlSimple(item.placa||'—')}</div></div>
@@ -1976,7 +1983,7 @@ function exportKmAudit(formato){
     const kmAnterior=Number(item.kmAnterior)||0,kmNovo=Number(item.kmNovo)||0;
     return {
       'Data e hora':date?date.toLocaleString('pt-BR'):'—',
-      'Usuário':item.usuario||'Usuário não identificado',
+      'Usuário':nomeUsuarioKm(item),
       'Login':item.login||'',
       'Prefixo':item.prefixo||'—',
       'Placa':item.placa||'—',
